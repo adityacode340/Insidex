@@ -16,6 +16,8 @@ class FileActivityHandler(FileSystemEventHandler):
     def _send_once(self, action, file_path, details):
         key = (action, os.path.normcase(file_path))
         now = time.monotonic()
+        if len(self.last_event) > 5000:
+            self.last_event = {item: timestamp for item, timestamp in self.last_event.items() if now - timestamp < 60}
         if now - self.last_event.get(key, 0) < 5:
             return
         self.last_event[key] = now
@@ -28,7 +30,7 @@ class FileActivityHandler(FileSystemEventHandler):
 
         file_path = os.path.abspath(event.src_path)
 
-        print(f"[FILE CREATED] {file_path}")
+        print(f"[FILE CREATED] {file_path} (name and path only; file contents are not read)")
 
         self._send_once("file_created", file_path, {
                 "file_name": os.path.basename(file_path),
@@ -42,7 +44,7 @@ class FileActivityHandler(FileSystemEventHandler):
 
         file_path = os.path.abspath(event.src_path)
 
-        print(f"[FILE MODIFIED] {file_path}")
+        print(f"[FILE MODIFIED] {file_path} (name and path only; file contents are not read)")
 
         self._send_once("file_modified", file_path, {
                 "file_name": os.path.basename(file_path),
@@ -56,7 +58,7 @@ class FileActivityHandler(FileSystemEventHandler):
 
         file_path = os.path.abspath(event.src_path)
 
-        print(f"[FILE DELETED] {file_path}")
+        print(f"[FILE DELETED] {file_path} (name and path only; file contents are not read)")
 
         self._send_once("file_deleted", file_path, {
                 "file_name": os.path.basename(file_path),
@@ -71,7 +73,7 @@ class FileActivityHandler(FileSystemEventHandler):
         old_path = os.path.abspath(event.src_path)
         new_path = os.path.abspath(event.dest_path)
 
-        print(f"[FILE MOVED] {old_path} -> {new_path}")
+        print(f"[FILE MOVED] {old_path} -> {new_path} (name and paths only; file contents are not read)")
 
         self._send_once("file_moved", new_path, {
                 "old_path": old_path,
@@ -86,22 +88,27 @@ def start_file_monitor():
 
     handler = FileActivityHandler()
 
+    watched = []
     for folder in config.MONITORED_FOLDERS:
 
-        if os.path.exists(folder):
+        if os.path.isdir(folder) and os.access(folder, os.R_OK):
 
-            observer.schedule(
-                handler,
-                folder,
-                recursive=True
-            )
-
-            print(f"[*] Monitoring folder: {folder}")
+            try:
+                observer.schedule(handler, folder, recursive=True)
+                watched.append(folder)
+                print(f"[MONITORING] File names and paths under: {folder}")
+            except OSError as error:
+                print(f"[MONITORING WARNING] Could not watch {folder}: {error}")
 
         else:
 
-            print(f"[!] Folder does not exist: {folder}")
+            print(f"[MONITORING WARNING] Folder is missing or unreadable: {folder}")
 
-    observer.start()
+    observer.insidex_watched_folders = tuple(watched)
+    if watched:
+        observer.start()
+    else:
+        print("[MONITORING WARNING] No selected folders are currently available; file activity will not be collected.")
+        observer.start()
 
     return observer

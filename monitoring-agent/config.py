@@ -6,11 +6,21 @@ from pathlib import Path
 API_BASE_URL = os.getenv("INSIDEX_API_URL", "http://localhost:5000/api").rstrip("/")
 API_URL = f"{API_BASE_URL}/activities"
 AGENT_TOKEN = os.getenv("INSIDEX_AGENT_TOKEN", "")
+AGENT_USER_ID = os.getenv("INSIDEX_AGENT_USER_ID", "")
 AGENT_SUSPENDED = False
 DEVICE_ID = os.getenv("INSIDEX_DEVICE_ID", platform.node())
 DEVICE_NAME = os.getenv("INSIDEX_DEVICE_NAME", platform.node())
 USERNAME = os.getenv("INSIDEX_USERNAME", getpass.getuser())
 OPERATING_SYSTEM = f"{platform.system()} {platform.release()}"
+AGENT_EMAIL = ""
+AGENT_PASSWORD = ""
+
+if os.name == "nt" and os.getenv("LOCALAPPDATA"):
+    DATA_DIR = Path(os.environ["LOCALAPPDATA"]) / "InsideX"
+else:
+    DATA_DIR = Path.home() / ".insidex"
+OUTBOX_PATH = DATA_DIR / "agent-outbox.sqlite3"
+LOG_PATH = DATA_DIR / "agent.log"
 
 # Use the account's actual Windows Known Folder paths so Desktop/Documents/
 # Downloads continue to work when Windows redirects them into OneDrive or a
@@ -67,3 +77,17 @@ MONITORED_FOLDERS = list(dict.fromkeys(
     os.path.normcase(os.path.abspath(folder))
     for folder in _default_folders + _extra_folders
 ))
+
+def monitoring_policy():
+    return {
+        "folders": [
+            {"path": folder, "exists": Path(folder).is_dir(), "readable": os.access(folder, os.R_OK)}
+            for folder in MONITORED_FOLDERS
+        ],
+        "file_events": ["file_created", "file_modified", "file_deleted", "file_moved"],
+        "process_events": ["application_started"],
+        "session_events": ["user_login", "user_logout"],
+        "device_events": ["device_connected", "device_disconnected"],
+        "metadata_collected": ["file name and full path", "process name and process ID", "Windows username", "device name and operating system", "event time"],
+        "content_collected": False,
+    }

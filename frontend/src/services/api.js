@@ -156,6 +156,13 @@ export async function updateIncidentStatus(incidentId, status) {
     });
 }
 
+export async function addIncidentNote(incidentId, message) {
+    return apiRequest(`/incidents/${incidentId}/notes`, {
+        method: "POST",
+        body: JSON.stringify({ message })
+    });
+}
+
 export async function deleteIncident(incidentId) {
     return apiRequest(`/incidents/${incidentId}`, { method: "DELETE" });
 }

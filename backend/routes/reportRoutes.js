@@ -10,11 +10,16 @@ const reportModels = { activities: Activity, alerts: Alert, incidents: Incident,
 
 router.get("/", requireAuth, requireAdmin, async (req, res) => {
   try {
-    const end = req.query.end ? new Date(`${req.query.end}T23:59:59.999`) : new Date();
-    const start = req.query.start ? new Date(`${req.query.start}T00:00:00.000`) : new Date(Date.now() - 7 * 86400000);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+    const endText = req.query.end || new Date().toISOString().slice(0, 10);
+    const startText = req.query.start || new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+    const validDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`))
+      && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
+    if (!validDate(startText) || !validDate(endText)) {
       return res.status(400).json({ success: false, message: "Choose a valid report date range" });
     }
+    const end = new Date(`${endText}T23:59:59.999Z`);
+    const start = new Date(`${startText}T00:00:00.000Z`);
+    if (start > end || end - start > 366 * 86400000) return res.status(400).json({ success: false, message: "Report range must be valid and no longer than 366 days" });
     const type = String(req.query.type || "activities").toLowerCase();
     if (!reportModels[type]) return res.status(400).json({ success: false, message: "Unsupported report type" });
     const filter = type === "devices" ? {} : { [type === "activities" ? "timestamp" : "createdAt"]: { $gte: start, $lte: end } };

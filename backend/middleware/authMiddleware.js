@@ -8,7 +8,7 @@ async function requireAuth(req, res, next) {
     return res.status(401).json({ success: false, message: "Please sign in to continue" });
   }
   try {
-    req.auth = jwt.verify(token, process.env.JWT_SECRET);
+    req.auth = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
   } catch {
     return res.status(401).json({ success: false, message: "Your session expired. Please sign in again." });
   }

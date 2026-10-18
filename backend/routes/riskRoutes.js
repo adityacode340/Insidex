@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const { requireAuth, requireAdmin } = require("../middleware/authMiddleware");
 const { calculateUserRisk, calculateBehavior } = require("../services/riskService");
@@ -19,6 +20,7 @@ router.get("/", requireAuth, requireAdmin, async (_req, res) => {
 
 router.get("/:userId", requireAuth, requireAdmin, async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.userId)) return res.status(400).json({ success: false, message: "Invalid employee reference" });
     const days = Math.min(Math.max(Number.parseInt(req.query.days, 10) || 7, 1), 90);
     const risk = await calculateUserRisk(req.params.userId, days);
     res.json({ success: true, risk });
@@ -30,6 +32,7 @@ router.get("/:userId", requireAuth, requireAdmin, async (req, res) => {
 
 router.get("/:userId/behavior", requireAuth, requireAdmin, async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.userId)) return res.status(400).json({ success: false, message: "Invalid employee reference" });
     const days = Math.min(Math.max(Number.parseInt(req.query.days, 10) || 7, 1), 30);
     const behavior = await calculateBehavior(req.params.userId, days);
     res.json({ success: true, days, behavior });

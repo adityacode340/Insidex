@@ -21,7 +21,9 @@ async function calculateUserRisk(userId, days = 7) {
   }).length;
   const offHours = activities.filter((item) => {
     const hour = new Date(item.timestamp).getHours();
-    return item.activityType === "login" && (hour < 6 || hour >= 22);
+    // Agent login/logout records come from polling Windows' current session list,
+    // so their timestamps are observations rather than authoritative sign-in times.
+    return item.activityType === "login" && item.action !== "user_login" && (hour < 6 || hour >= 22);
   }).length;
   addReason(25, "Removable device connected", usb);
   addReason(8, "File deletion detected", deletions);

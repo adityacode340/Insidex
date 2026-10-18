@@ -25,7 +25,7 @@ The desktop installer packages the console only. Keep the backend running separa
 
 ## 1. Start the backend laptop
 
-In `backend/.env`, set a working MongoDB Atlas connection string, a long private `JWT_SECRET`, and the admin account settings below. The backend creates or refreshes this admin account when it connects to MongoDB, so the admin signs in directly without using a registration page. Keep `.env` private; the configured password is used again each time the backend starts.
+In `backend/.env`, set a working MongoDB Atlas connection string, a private `JWT_SECRET` with at least 32 characters, and the admin account settings below. The backend creates the bootstrap admin if it does not already exist. On later starts it preserves the stored password instead of resetting it. Keep `.env` private; use a strong admin password, especially when creating a fresh database.
 
 ```dotenv
 ADMIN_NAME=InsideX Administrator
@@ -33,7 +33,9 @@ ADMIN_EMAIL=admin@example.com
 ADMIN_PASSWORD=choose-a-long-private-password
 ```
 
-The Atlas network access list must allow the backend laptop's public IP.
+The API accepts requests from the packaged Electron console and local development origins. Set `CORS_ORIGINS` to a comma-separated list of trusted web origins only if you intentionally host the console in a browser. The backend starts listening only after MongoDB and the bootstrap admin setup are ready; `/api/health` reports whether the database is ready.
+
+The Atlas network access list must allow the backend laptop's public IP. If Node's system DNS cannot resolve Atlas SRV records, the backend retries that lookup using `MONGODB_DNS_SERVERS` (defaults to `8.8.8.8,1.1.1.1`); set that variable to DNS resolvers reachable on your network if those are blocked.
 
 Find the backend laptop's local IPv4 address with `ipconfig` (use its Wi-Fi/Ethernet IPv4 address, for example `192.168.1.20`). In a PowerShell window in `backend`, run:
 
@@ -43,16 +45,11 @@ npm start
 
 The backend listens on the network interfaces at port `5000`. If Windows Firewall blocks the demo, allow inbound TCP port 5000 on the trusted/private network. Do not expose this demo backend to the public internet.
 
-## 2. Start the admin console
+## 2. Install and start the desktop console
 
-In another PowerShell window in `frontend`, replace the example address with the backend laptop's IPv4 address:
+On the admin laptop, run `frontend/release/InsideX Setup 1.0.0.exe` and finish the installer. Start **InsideX** from the desktop or Start menu. On the login page, set the backend address to `http://localhost:5000/api` if the backend runs on this laptop, or `http://192.168.1.20:5000/api` if it runs on another laptop. Sign in as the admin; create an employee account for each monitored laptop from **Users**. Use that employee's credentials when setting up its monitoring agent.
 
-```powershell
-$env:VITE_API_BASE_URL = "http://192.168.1.20:5000/api"
-npm run dev -- --host 0.0.0.0
-```
-
-Open `http://localhost:5173` on the backend laptop. The landing page is the login screen; the admin is redirected to the admin dashboard after signing in. From **Users**, create an employee account for each monitored laptop and use that employee's credentials in its agent setup. This attributes the device and collected activity to that employee. To view the console on the second laptop too, allow inbound TCP port 5173 on the trusted/private network and open `http://192.168.1.20:5173` there.
+The desktop app is the console for this release; keep the backend running separately. To run the desktop app from source instead, see `frontend/README.md`.
 
 ## 3. Install automatic monitoring on the second laptop
 
@@ -62,15 +59,15 @@ Copy the `monitoring-agent` folder to the second Windows laptop and install Pyth
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install-agent.ps1
 ```
 
-The installer asks for the backend URL and the employee account created for this laptop. It stores the password encrypted for the current Windows account, registers a hidden Task Scheduler job, and starts the agent. From then on it starts at that Windows account's sign-in without manually running Python. The launcher renews its one-day backend token by restarting the agent before the token expires. The saved credential is tied to this Windows user on this laptop; run the installer separately on each monitored laptop. Do not copy `agent-settings.json` to another laptop or Windows account.
+The installer asks for the backend URL and the employee account created for this laptop. It stores the password encrypted for the current Windows account, registers a hidden Task Scheduler job, and starts the agent. From then on it starts at that Windows account's sign-in without manually running Python. The running agent refreshes its backend token without restarting collection. The saved credential is tied to this Windows user on this laptop; run the installer separately on each monitored laptop. Do not copy `agent-settings.json` to another laptop or Windows account.
 
-The agent monitors the signed-in Windows account's Desktop, Documents, and Downloads folders, including redirected locations such as OneDrive. It also watches process starts and USB connection changes. Override the three default folders with `INSIDEX_MONITORED_FOLDER_1`, `_2`, or `_3`; add selected extra folders using `INSIDEX_EXTRA_MONITORED_FOLDERS` separated by semicolons in Windows. The manual `python agent.py` and `start-agent.ps1` flows remain available for troubleshooting.
+The agent monitors the signed-in Windows account's Desktop, Documents, and Downloads folders, including redirected locations such as OneDrive. It records file names and paths but never reads file contents; it samples new process names/PIDs, approximate Windows session-list changes, and removable-drive volume changes. It does not capture keystrokes, screenshots, browser contents, or camera/microphone data. Override the three default folders with `INSIDEX_MONITORED_FOLDER_1`, `_2`, or `_3`; add selected extra folders using `INSIDEX_EXTRA_MONITORED_FOLDERS` separated by semicolons in Windows. See `monitoring-agent/README.md` for the full collection policy, local event queue, diagnostics, and limits.
 
-The background agent logs are stored under `%LOCALAPPDATA%\InsideX`. To remove automatic startup for the current Windows account, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall-agent.ps1` from the copied `monitoring-agent` folder.
+The agent's rotating log and retry queue are stored under `%LOCALAPPDATA%\InsideX`. Run `status-agent.ps1` in the copied `monitoring-agent` folder to check agent status, configured folders, backend reachability, and queued/rejected event counts. If the backend is unavailable, an enrolled agent buffers events locally and syncs when it reconnects; during that outage the admin cannot see device status or apply new account suspensions until the agent reconnects. To remove automatic startup for the current Windows account, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall-agent.ps1`; it removes the saved sign-in and asks whether to delete local events and logs.
 
 Install and run the agent separately on each employee laptop, while signed into the Windows account whose folders should be monitored. Each agent detects that laptop's computer name and that Windows account's known folders; it does not use the developer laptop's paths or monitor every account on the computer. The employee's InsideX sign-in determines which employee owns the submitted activity.
 
-The Devices page should show the second computer as online within a few seconds. Create, rename, or delete a small file in a monitored folder, start an application, or connect a USB drive to demonstrate events on the Activities page. Stop monitoring with Ctrl+C; the device becomes offline after two minutes without a check-in. If the token expires, run the script again and sign in again.
+The Devices page should show the second computer as online within about 15 seconds. Create, rename, or delete a small file in a monitored folder, start an application, or connect a removable USB drive to demonstrate events on the Activities page. Stop monitoring with Ctrl+C; the device becomes offline after two minutes without a check-in. Network failures buffer events on the laptop and retry delivery; the local queue is bound to its employee identity so events cannot be uploaded under another employee after reconfiguration.
 
 ## Employee sign-in
 
@@ -82,9 +79,10 @@ Activity indicators are transparent rules, such as a removable device connection
 
 - Open `/` to reach login. Choose **Admin** or **Employee** before entering credentials. The backend checks that the account role matches the selected type; admins go to `/admin` and employee accounts go to `/employee`. Admin console APIs require the signed-in admin token.
 - Dashboard totals, activity charts, user risk, behavior comparisons, alerts, devices, incidents, and reports use MongoDB records. Risk scoring is transparent and rule based; the project does not currently have labeled training data for a real machine-learning model.
-- The agent sends an authenticated HTTP request to the backend laptop's `/api/activities` endpoint for each event. The backend verifies the login token and records the account, device, event type, details, and time in MongoDB. It checks in at `/api/devices/heartbeat` every five seconds. The admin browser requests recent activities every five seconds and device status every ten seconds, so new events appear without a page reload.
+- Admin response flow: review an alert and choose **Open incident** to create a linked investigation. Update it to **Investigating**, add response notes in its timeline, and resolve it when finished. Suspending or restoring the employee from the alert or incident is also recorded in that incident history. Resolving a linked incident resolves its alert; it does not delete monitoring records.
+- The agent sends authenticated requests to the backend laptop's `/api/activities` endpoint. It first writes events to a local SQLite outbox and removes them only after backend acknowledgement. The backend verifies the login token and records the account, device, event type, details, and time in MongoDB. The agent checks in at `/api/devices/heartbeat` every 15 seconds. The admin console polls recent activities and device status, so events appear without a page reload.
 - Event submissions are tied to the signed-in account; the agent cannot choose another account by editing its event payload.
-- The agent sends a device check-in every five seconds. Repeated file watcher notifications for the same action and path inside five seconds are coalesced, as are repeated starts of the same process inside 20 seconds.
+- The agent checks in every 15 seconds. Repeated file watcher notifications for the same action and path inside five seconds are coalesced, as are repeated starts of the same process inside 20 seconds.
 - The activities endpoint returns the newest 30 events by default; request up to 100 with `?limit=100`.
 - This is a classroom demo setup. Agent and browser traffic use HTTP on the local network, so use a trusted network and do not expose the ports publicly.
 

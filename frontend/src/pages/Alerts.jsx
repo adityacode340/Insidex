@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import "../App.css";
 import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
-import { deleteAlert, getAlerts, updateAlertStatus } from "../services/api";
+import { createIncident, deleteAlert, getAlerts, updateAlertStatus } from "../services/api";
 import SecurityCenterNav from "../components/SecurityCenterNav";
 import EmployeeAccessAction from "../components/EmployeeAccessAction";
 
@@ -76,6 +76,35 @@ function Alerts() {
       setAlerts((current) => current.map((alert) => alert._id === alertId ? result.alert : alert));
     } catch (error) {
       setError(error.message);
+    } finally {
+      setUpdatingId("");
+    }
+  }
+
+  async function openIncident(alert) {
+    const userId = typeof alert.userId === "string" ? alert.userId : alert.userId?._id;
+    if (!userId) { setError("The employee account for this alert is unavailable."); return; }
+    setUpdatingId(alert._id);
+    setError("");
+    try {
+      const result = await createIncident({
+        title: `${alert.riskLevel || "Security"} alert review`,
+        description: (alert.reasons || []).join("; ") || "Administrator follow-up for an elevated activity alert.",
+        userId,
+        alertId: alert._id,
+        severity: alert.riskLevel || "Medium",
+      });
+      setAlerts((current) => current.map((item) => item._id === alert._id
+        ? { ...item, incident: result.incident, status: "reviewed" }
+        : item));
+    } catch (createError) {
+      setError(createError.message);
+      if (createError.message.includes("already linked")) {
+        try {
+          const refreshed = await getAlerts();
+          setAlerts(refreshed.alerts || []);
+        } catch { /* Keep the original workflow error visible. */ }
+      }
     } finally {
       setUpdatingId("");
     }
@@ -482,6 +511,15 @@ function Alerts() {
                             </td>
 
                             <td>
+                              {alert.incident ? (
+                                <a className="secondary-button" href="#/incidents" title={`${alert.incident.title} · ${alert.incident.status}`}>
+                                  View {alert.incident.status}
+                                </a>
+                              ) : (
+                                <button type="button" className="secondary-button" disabled={updatingId === alert._id} onClick={() => openIncident(alert)}>
+                                  {updatingId === alert._id ? "Opening…" : "Open incident"}
+                                </button>
+                              )}
                               <EmployeeAccessAction employee={alert.userId} context={{ alertId: alert._id }} onUpdated={(user) => setAlerts((current) => current.map((item) => item._id === alert._id ? { ...item, userId: user } : item))} />
                               <button type="button" className="danger-button" disabled={updatingId === alert._id} onClick={() => removeAlert(alert)}>
                                 {updatingId === alert._id ? "Working…" : "Delete"}

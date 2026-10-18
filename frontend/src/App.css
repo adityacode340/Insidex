@@ -2648,3 +2648,15 @@ main { transition: margin-left .2s ease, width .2s ease; }
   .sidebar.is-collapsed nav { display: none; }
   .sidebar.is-collapsed + main { margin-left: 0; width: 100%; }
 }
+.incident-linked-alert { display: block; margin-top: 6px; color: var(--muted, #91a4bc); font-size: 11px; }
+.incident-timeline { min-width: 210px; max-width: 290px; }
+.incident-timeline summary { cursor: pointer; color: #a9c5e7; font-weight: 650; }
+.incident-timeline ol { max-height: 220px; overflow: auto; margin: 10px 0; padding-left: 20px; }
+.incident-timeline li { padding: 0 0 10px 2px; color: #c5d1df; }
+.incident-timeline li p { margin: 4px 0; white-space: normal; }
+.incident-timeline li small { color: #91a4bc; }
+.incident-note-label { display: block; margin: 8px 0 5px; font-size: 11px; font-weight: 650; }
+.incident-timeline textarea { width: 100%; min-width: 190px; margin-bottom: 7px; }
+:root[data-theme="light"] .incident-timeline summary { color: #24568c; }
+:root[data-theme="light"] .incident-timeline li { color: #334155; }
+:root[data-theme="light"] .incident-timeline li small { color: #64748b; }

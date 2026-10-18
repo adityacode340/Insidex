@@ -56,4 +56,8 @@ const activitySchema = new mongoose.Schema(
     }
 );
 
+// Agent retries reuse their event ID; index that lookup so idempotent delivery
+// remains fast as activity history grows.
+activitySchema.index({ eventId: 1, deviceId: 1 }, { sparse: true });
+
 module.exports = mongoose.model("Activity", activitySchema);

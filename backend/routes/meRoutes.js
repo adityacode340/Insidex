@@ -25,7 +25,7 @@ function reviewReasons(activity) {
     reasons.push("Administrative command process started");
   }
   const hour = new Date(activity.timestamp).getHours();
-  if (activity.activityType === "login" && (hour < 6 || hour >= 22)) reasons.push("Login outside usual hours");
+  if (activity.activityType === "login" && activity.action !== "user_login" && (hour < 6 || hour >= 22)) reasons.push("Login outside usual hours");
   return reasons;
 }
 

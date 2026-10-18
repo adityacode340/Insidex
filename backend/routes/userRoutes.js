@@ -16,7 +16,10 @@ const router = express.Router();
 router.post("/", requireAuth, requireAdmin, async (req, res) => {
     try {
         const { name, email, password } = req.body;
-        if (!name?.trim() || !email?.trim() || !password || password.length < 8) {
+        if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string"
+            || !name.trim() || !email.trim() || password.length < 8 || password.length > 128
+            || name.trim().length > 120 || email.trim().length > 254
+            || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
             return res.status(400).json({ success: false, message: "Name, email, and a password of at least 8 characters are required" });
         }
         const normalizedEmail = email.trim().toLowerCase();
@@ -27,6 +30,7 @@ router.post("/", requireAuth, requireAdmin, async (req, res) => {
         res.status(201).json({ success: true, user: { id: user._id, name: user.name, email: user.email, role: user.role, createdAt: user.createdAt } });
     } catch (error) {
         console.error("User create error:", error.message);
+        if (error.code === 11000) return res.status(409).json({ success: false, message: "An account with this email already exists" });
         res.status(500).json({ success: false, message: "Failed to create user" });
     }
 });
@@ -92,6 +96,7 @@ router.get("/", requireAuth, requireAdmin, async (req, res) => {
 // access, monitoring uploads, and device heartbeats while preserving history.
 router.patch("/:userId/access", requireAuth, requireAdmin, async (req, res) => {
     try {
+        if (!mongoose.isValidObjectId(req.params.userId)) return res.status(400).json({ success: false, message: "Invalid employee reference" });
         const { status, alertId = null, incidentId = null } = req.body;
         const reason = typeof req.body.reason === "string" ? req.body.reason : "";
         if (!["active", "suspended"].includes(status)) {
@@ -122,6 +127,17 @@ router.patch("/:userId/access", requireAuth, requireAdmin, async (req, res) => {
                 alertId: alertId || null,
                 incidentId: incidentId || null,
             });
+            const linkedIncident = incidentId
+                ? await Incident.findOne({ _id: incidentId, userId: user._id })
+                : alertId ? await Incident.findOne({ alertId, userId: user._id }) : null;
+            if (linkedIncident) {
+                linkedIncident.timeline.push({
+                    type: "access",
+                    message: `Employee access ${status === "suspended" ? "suspended" : "restored"}${reason.trim() ? `: ${reason.trim().slice(0, 1800)}` : ""}`,
+                    actorId: req.auth.id,
+                });
+                await linkedIncident.save();
+            }
         }
         await user.populate("suspendedBy", "name email");
         return res.json({ success: true, message: status === "suspended" ? "Employee access suspended" : "Employee access restored", user: user.toObject({ transform: (_doc, value) => { delete value.password; return value; } }) });
@@ -139,6 +155,8 @@ router.patch("/:userId/access", requireAuth, requireAdmin, async (req, res) => {
 router.get("/:userId", requireAuth, requireAdmin, async (req, res) => {
 
     try {
+
+        if (!mongoose.isValidObjectId(req.params.userId)) return res.status(400).json({ success: false, message: "Invalid user reference" });
 
         const user = await User.findById(
             req.params.userId
@@ -182,6 +200,7 @@ router.get("/:userId", requireAuth, requireAdmin, async (req, res) => {
 
 router.delete("/:userId", requireAuth, requireAdmin, async (req, res) => {
     try {
+        if (!mongoose.isValidObjectId(req.params.userId)) return res.status(400).json({ success: false, message: "Invalid employee reference" });
         const user = await User.findById(req.params.userId);
         if (!user) return res.status(404).json({ success: false, message: "Employee not found" });
         if (user.role !== "employee") return res.status(403).json({ success: false, message: "Administrator accounts cannot be deleted here" });
