@@ -29,18 +29,26 @@ async function calculateUserRisk(userId, days = 7) {
   addReason(10, "Login outside usual hours", offHours);
   score = Math.min(score, 100);
   const riskLevel = riskLevelFor(score);
-  return { userId: String(userId), riskScore: score, riskLevel, reasons, activityCount: activities.length, periodDays: days, calculatedAt: new Date() };
+  return { userId: String(userId), riskScore: score, riskLevel, reasons, activityCount: activities.length, lastActivityAt: activities[0]?.timestamp || null, periodDays: days, calculatedAt: new Date() };
 }
 
 async function evaluateAndAlert(userId) {
   const risk = await calculateUserRisk(userId);
-  await RiskProfile.findOneAndUpdate(
+  const profile = await RiskProfile.findOneAndUpdate(
     { userId },
     { $set: { riskScore: risk.riskScore, riskLevel: risk.riskLevel, reasons: risk.reasons,
       activityCount: risk.activityCount, periodDays: risk.periodDays, calculatedAt: risk.calculatedAt } },
     { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
-  if (risk.riskLevel === "High" || risk.riskLevel === "Critical") {
+  const elevated = risk.riskLevel === "High" || risk.riskLevel === "Critical";
+  if (elevated && profile.alertSuppressedAt) {
+    if (!risk.lastActivityAt || new Date(risk.lastActivityAt) <= new Date(profile.alertSuppressedAt)) return risk;
+    await RiskProfile.updateOne({ userId }, { $unset: { alertSuppressedAt: 1 } });
+  }
+  if (!elevated && profile.alertSuppressedAt) {
+    await RiskProfile.updateOne({ userId }, { $unset: { alertSuppressedAt: 1 } });
+  }
+  if (elevated) {
     await Alert.findOneAndUpdate(
       { userId, status: "active" },
       { $set: { riskScore: risk.riskScore, riskLevel: risk.riskLevel, reasons: risk.reasons } },

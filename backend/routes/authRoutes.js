@@ -104,6 +104,10 @@ router.post("/login", async (req, res) => {
             });
         }
 
+        if (user.status === "suspended") {
+            return res.status(403).json({ success: false, code: "ACCOUNT_SUSPENDED", message: "This account is suspended. Contact an administrator." });
+        }
+
         const token = jwt.sign(
             {
                 id: user._id,
@@ -123,7 +127,8 @@ router.post("/login", async (req, res) => {
                 id: user._id,
                 name: user.name,
                 email: user.email,
-                role: user.role
+                role: user.role,
+                status: user.status
             }
         });
 

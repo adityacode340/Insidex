@@ -1,10 +1,23 @@
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
+export const DEFAULT_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
+
+export function getApiBaseUrl() {
+    return (localStorage.getItem("insidexApiBaseUrl") || DEFAULT_API_BASE_URL).replace(/\/+$/, "");
+}
+
+export function saveApiBaseUrl(url) {
+    const normalized = url.trim().replace(/\/+$/, "");
+    if (!/^https?:\/\//i.test(normalized) || !normalized.endsWith("/api")) {
+        throw new Error("Enter a complete backend address ending in /api, such as http://localhost:5000/api");
+    }
+    localStorage.setItem("insidexApiBaseUrl", normalized);
+    return normalized;
+}
 
 async function apiRequest(endpoint, options = {}) {
     const token = localStorage.getItem("insidexToken");
     const response = await fetch(
-        `${API_BASE_URL}${endpoint}`,
+        `${getApiBaseUrl()}${endpoint}`,
         {
             ...options,
             headers: {
@@ -24,7 +37,7 @@ async function apiRequest(endpoint, options = {}) {
     }
 
     if (!response.ok) {
-        if (response.status === 401 && endpoint !== "/auth/login") {
+        if ((response.status === 401 || data.code === "ACCOUNT_SUSPENDED") && endpoint !== "/auth/login") {
             localStorage.removeItem("insidexToken");
             localStorage.removeItem("insidexUser");
             window.location.assign("/login");
@@ -81,6 +94,10 @@ export async function updateAlertStatus(alertId, status) {
     });
 }
 
+export async function deleteAlert(alertId) {
+    return apiRequest(`/alerts/${alertId}`, { method: "DELETE" });
+}
+
 
 // Risk
 export async function getUserRisk(userId, days = 7) {
@@ -113,6 +130,17 @@ export async function createUser(user) {
     return apiRequest("/users", { method: "POST", body: JSON.stringify(user) });
 }
 
+export async function deleteUser(userId) {
+    return apiRequest(`/users/${userId}`, { method: "DELETE" });
+}
+
+export async function updateEmployeeAccess(userId, status, reason = "", context = {}) {
+    return apiRequest(`/users/${userId}/access`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, reason, ...context })
+    });
+}
+
 export async function getIncidents() {
     return apiRequest("/incidents");
 }
@@ -126,6 +154,14 @@ export async function updateIncidentStatus(incidentId, status) {
         method: "PATCH",
         body: JSON.stringify({ status })
     });
+}
+
+export async function deleteIncident(incidentId) {
+    return apiRequest(`/incidents/${incidentId}`, { method: "DELETE" });
+}
+
+export async function deleteDevice(deviceId) {
+    return apiRequest(`/devices/${encodeURIComponent(deviceId)}`, { method: "DELETE" });
 }
 
 export async function getReport({ type, start, end }) {

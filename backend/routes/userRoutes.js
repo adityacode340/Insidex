@@ -1,10 +1,13 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const Activity = require("../models/Activity");
 const Device = require("../models/Device");
 const Alert = require("../models/Alert");
 const Incident = require("../models/Incident");
+const RiskProfile = require("../models/RiskProfile");
+const AdminAction = require("../models/AdminAction");
 const { calculateUserRisk } = require("../services/riskService");
 const { requireAuth, requireAdmin } = require("../middleware/authMiddleware");
 
@@ -85,6 +88,49 @@ router.get("/", requireAuth, requireAdmin, async (req, res) => {
     }
 });
 
+// Suspend or restore an employee's InsideX account. This blocks login, API
+// access, monitoring uploads, and device heartbeats while preserving history.
+router.patch("/:userId/access", requireAuth, requireAdmin, async (req, res) => {
+    try {
+        const { status, alertId = null, incidentId = null } = req.body;
+        const reason = typeof req.body.reason === "string" ? req.body.reason : "";
+        if (!["active", "suspended"].includes(status)) {
+            return res.status(400).json({ success: false, message: "Status must be active or suspended" });
+        }
+        if (status === "suspended" && !reason.trim()) {
+            return res.status(400).json({ success: false, message: "Provide a reason before suspending access" });
+        }
+        const user = await User.findById(req.params.userId);
+        if (!user) return res.status(404).json({ success: false, message: "Employee not found" });
+        if (user.role !== "employee") return res.status(403).json({ success: false, message: "Administrator accounts cannot be suspended here" });
+        if (alertId && !mongoose.isValidObjectId(alertId)) return res.status(400).json({ success: false, message: "Invalid alert reference" });
+        if (incidentId && !mongoose.isValidObjectId(incidentId)) return res.status(400).json({ success: false, message: "Invalid incident reference" });
+        if (alertId && !await Alert.exists({ _id: alertId, userId: user._id })) return res.status(404).json({ success: false, message: "Alert does not belong to this employee" });
+        if (incidentId && !await Incident.exists({ _id: incidentId, userId: user._id })) return res.status(404).json({ success: false, message: "Incident does not belong to this employee" });
+
+        if (user.status !== status) {
+            user.status = status;
+            user.suspendedAt = status === "suspended" ? new Date() : null;
+            user.suspendedBy = status === "suspended" ? req.auth.id : null;
+            user.suspensionReason = status === "suspended" ? reason.trim().slice(0, 1000) : "";
+            await user.save();
+            await AdminAction.create({
+                actorId: req.auth.id,
+                targetUserId: user._id,
+                action: status === "suspended" ? "suspended" : "restored",
+                reason: status === "suspended" ? user.suspensionReason : reason.trim().slice(0, 1000),
+                alertId: alertId || null,
+                incidentId: incidentId || null,
+            });
+        }
+        await user.populate("suspendedBy", "name email");
+        return res.json({ success: true, message: status === "suspended" ? "Employee access suspended" : "Employee access restored", user: user.toObject({ transform: (_doc, value) => { delete value.password; return value; } }) });
+    } catch (error) {
+        console.error("Employee access update error:", error.message);
+        return res.status(500).json({ success: false, message: "Failed to update employee access" });
+    }
+});
+
 
 // ==========================================
 // GET ONE USER
@@ -106,17 +152,18 @@ router.get("/:userId", requireAuth, requireAdmin, async (req, res) => {
             });
         }
 
-        const [risk, devices, activities, alerts, incidents, activityCount] = await Promise.all([
+        const [risk, devices, activities, alerts, incidents, activityCount, adminActions] = await Promise.all([
             calculateUserRisk(user._id),
             Device.find({ userId: user._id }).sort({ lastSeen: -1 }).lean(),
             Activity.find({ userId: user._id }).sort({ timestamp: -1 }).limit(20).lean(),
             Alert.find({ userId: user._id }).sort({ createdAt: -1 }).lean(),
             Incident.find({ userId: user._id }).sort({ createdAt: -1 }).lean(),
             Activity.countDocuments({ userId: user._id }),
+            AdminAction.find({ targetUserId: user._id }).populate("actorId", "name email").sort({ createdAt: -1 }).limit(20).lean(),
         ]);
         res.json({
             success: true,
-            user: { ...user.toObject(), risk, devices, activities, alerts, incidents, activityCount }
+            user: { ...user.toObject(), risk, devices, activities, alerts, incidents, activityCount, adminActions }
         });
 
     } catch (error) {
@@ -130,6 +177,34 @@ router.get("/:userId", requireAuth, requireAdmin, async (req, res) => {
             success: false,
             message: "Failed to fetch user"
         });
+    }
+});
+
+router.delete("/:userId", requireAuth, requireAdmin, async (req, res) => {
+    try {
+        const user = await User.findById(req.params.userId);
+        if (!user) return res.status(404).json({ success: false, message: "Employee not found" });
+        if (user.role !== "employee") return res.status(403).json({ success: false, message: "Administrator accounts cannot be deleted here" });
+
+        const [activityCount, deviceCount, alertCount, incidentCount, actionCount] = await Promise.all([
+            Activity.countDocuments({ userId: user._id }),
+            Device.countDocuments({ userId: user._id }),
+            Alert.countDocuments({ userId: user._id }),
+            Incident.countDocuments({ userId: user._id }),
+            AdminAction.countDocuments({ targetUserId: user._id }),
+        ]);
+        if (activityCount || deviceCount || alertCount || incidentCount || actionCount) {
+            return res.status(409).json({ success: false, message: "This employee has monitoring or investigation history. Keep the account so those records remain connected to the right person." });
+        }
+
+        await Promise.all([
+            user.deleteOne(),
+            RiskProfile.deleteOne({ userId: user._id }),
+        ]);
+        return res.json({ success: true, message: "Employee account deleted" });
+    } catch (error) {
+        console.error("Employee delete error:", error.message);
+        return res.status(500).json({ success: false, message: "Failed to delete employee" });
     }
 });
 

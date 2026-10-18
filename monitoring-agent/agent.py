@@ -121,10 +121,13 @@ def main():
 
         send_heartbeat()
 
-        while True:
+        while not config.AGENT_SUSPENDED:
 
             time.sleep(5)
             send_heartbeat()
+            if config.AGENT_SUSPENDED:
+                print("[-] This InsideX account has been suspended. Stopping monitoring.")
+                break
 
             # ==================================
             # PROCESS MONITORING
@@ -206,17 +209,15 @@ def main():
             previous_users = current_users
 
     except KeyboardInterrupt:
-
         print("\n[*] Stopping InsideX monitoring agent...")
-
-        # Stop file monitoring
+    finally:
         file_observer.stop()
         file_observer.join()
-
-        # Stop USB monitoring
         usb_monitor.stop()
-
-        print("[+] Monitoring agent stopped.")
+        if config.AGENT_SUSPENDED:
+            print("[+] Monitoring agent stopped because account access was suspended.")
+        else:
+            print("[+] Monitoring agent stopped.")
 
 
 if __name__ == "__main__":

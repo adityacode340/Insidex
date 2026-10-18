@@ -1,7 +1,7 @@
 import "../App.css";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { login } from "../services/api";
+import { DEFAULT_API_BASE_URL, login, saveApiBaseUrl } from "../services/api";
 
 function Login() {
   const navigate = useNavigate();
@@ -10,12 +10,14 @@ function Login() {
   const [role, setRole] = useState("employee");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [backendUrl, setBackendUrl] = useState(localStorage.getItem("insidexApiBaseUrl") || DEFAULT_API_BASE_URL);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setLoading(true);
     setError("");
     try {
+      saveApiBaseUrl(backendUrl);
       const result = await login(email, password, role);
       localStorage.setItem("insidexToken", result.token);
       localStorage.setItem("insidexUser", JSON.stringify(result.user));
@@ -45,6 +47,12 @@ function Login() {
         </fieldset>
 
         <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label htmlFor="login-backend">Backend server URL</label>
+            <input id="login-backend" type="url" value={backendUrl} onChange={(event) => setBackendUrl(event.target.value)} placeholder="http://localhost:5000/api" required />
+            <small>For another computer, use the backend laptop’s address, such as http://192.168.1.20:5000/api.</small>
+          </div>
+
           <div className="form-group">
             <label htmlFor="login-email">Email</label>
             <input

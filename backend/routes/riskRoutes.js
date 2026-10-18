@@ -8,7 +8,7 @@ const router = express.Router();
 
 router.get("/", requireAuth, requireAdmin, async (_req, res) => {
   try {
-    const users = await User.find().select("name email role createdAt").sort({ name: 1 }).lean();
+    const users = await User.find({ role: "employee" }).select("name email role createdAt").sort({ name: 1 }).lean();
     const risks = await Promise.all(users.map((user) => calculateUserRisk(user._id)));
     res.json({ success: true, analysis: getModelStatus(), users: users.map((user, index) => ({ ...user, risk: risks[index] })) });
   } catch (error) {

@@ -16,7 +16,7 @@ router.get("/", requireAuth, requireAdmin, async (_req, res) => {
     const start = new Date(todayStart);
     start.setUTCDate(start.getUTCDate() - 6);
     const [users, devices, activeAlerts, openIncidents, activityCount, todayActivities, recentActivities, alerts, activityByDay] = await Promise.all([
-      User.find().select("name email role").lean(),
+      User.find({ role: "employee" }).select("name email role").lean(),
       Device.find().lean(),
       Alert.countDocuments({ status: "active" }),
       Incident.countDocuments({ status: { $ne: "resolved" } }),
@@ -32,8 +32,9 @@ router.get("/", requireAuth, requireAdmin, async (_req, res) => {
     ]);
     const risks = await Promise.all(users.map((user) => calculateUserRisk(user._id)));
     const riskByUser = new Map(risks.map((risk) => [risk.userId, risk]));
+    const scoredRisks = risks.filter((risk) => risk.activityCount > 0);
     const riskDistribution = { Low: 0, Medium: 0, High: 0, Critical: 0 };
-    for (const risk of risks) riskDistribution[risk.riskLevel] += 1;
+    for (const risk of scoredRisks) riskDistribution[risk.riskLevel] += 1;
     const dailyCounts = new Map(activityByDay.map((item) => [item._id, item.count]));
     const activityTrend = Array.from({ length: 7 }, (_, index) => {
       const day = new Date(start);
@@ -46,10 +47,11 @@ router.get("/", requireAuth, requireAdmin, async (_req, res) => {
       .sort((a, b) => b.riskScore - a.riskScore).slice(0, 5);
     res.json({ success: true, summary: {
       totalUsers: users.length,
-      activeDevices: devices.filter((device) => Date.now() - new Date(device.lastSeen).getTime() < 120000).length,
+      totalDevices: devices.length,
+      activeDevices: devices.filter((device) => device.lastSeen && Date.now() - new Date(device.lastSeen).getTime() < 120000).length,
       activityCount, todayActivities, activeAlerts, openIncidents,
       riskDistribution,
-      averageRisk: risks.length ? Math.round(risks.reduce((sum, risk) => sum + risk.riskScore, 0) / risks.length) : 0,
+      averageRisk: scoredRisks.length ? Math.round(scoredRisks.reduce((sum, risk) => sum + risk.riskScore, 0) / scoredRisks.length) : null,
       activityTrend, highRiskUsers, recentActivities, recentAlerts: alerts,
     } });
   } catch (error) {

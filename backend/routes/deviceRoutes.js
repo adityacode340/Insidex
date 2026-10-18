@@ -12,8 +12,9 @@ router.post("/heartbeat", async (req, res) => {
   if (!token || !process.env.JWT_SECRET) return res.status(401).json({ success: false, message: "Agent sign-in is required" });
   try {
     const agentUser = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(agentUser.id).select("name");
+    const user = await User.findById(agentUser.id).select("name status");
     if (!user) return res.status(401).json({ success: false, message: "Agent account no longer exists" });
+    if (user.status === "suspended") return res.status(403).json({ success: false, code: "ACCOUNT_SUSPENDED", message: "This employee account is suspended; device check-in is disabled." });
     const { deviceId, deviceName, operatingSystem } = req.body;
     if (!deviceId) return res.status(400).json({ success: false, message: "Device ID is required" });
     await Device.findOneAndUpdate({ deviceId }, { $set: {
@@ -38,6 +39,21 @@ router.get("/", requireAuth, requireAdmin, async (_req, res) => {
   } catch (error) {
     console.error("Device fetch error:", error.message);
     res.status(500).json({ success: false, message: "Failed to fetch devices" });
+  }
+});
+
+router.delete("/:deviceId", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const device = await Device.findOne({ deviceId: req.params.deviceId });
+    if (!device) return res.status(404).json({ success: false, message: "Device not found" });
+    if (device.lastSeen && Date.now() - new Date(device.lastSeen).getTime() < 2 * 60 * 1000) {
+      return res.status(409).json({ success: false, message: "Stop the monitoring agent and wait until this device is offline before removing it" });
+    }
+    await device.deleteOne();
+    return res.json({ success: true, message: "Offline device removed. Existing activity history was kept." });
+  } catch (error) {
+    console.error("Device remove error:", error.message);
+    return res.status(500).json({ success: false, message: "Failed to remove device" });
   }
 });
 

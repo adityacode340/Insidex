@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import "../App.css";
 import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
-import { getAlerts, updateAlertStatus } from "../services/api";
+import { deleteAlert, getAlerts, updateAlertStatus } from "../services/api";
+import SecurityCenterNav from "../components/SecurityCenterNav";
+import EmployeeAccessAction from "../components/EmployeeAccessAction";
 
 function Alerts() {
 
@@ -77,6 +79,18 @@ function Alerts() {
     } finally {
       setUpdatingId("");
     }
+  }
+
+  async function removeAlert(alert) {
+    const employee = getUser(alert);
+    if (!window.confirm(`Permanently delete the alert for ${employee}? Existing events will not recreate it; a new event can raise a fresh alert if the score remains elevated.`)) return;
+    setUpdatingId(alert._id);
+    try {
+      await deleteAlert(alert._id);
+      setAlerts((current) => current.filter((item) => item._id !== alert._id));
+      setError("");
+    } catch (deleteError) { setError(deleteError.message); }
+    finally { setUpdatingId(""); }
   }
 
 
@@ -204,9 +218,10 @@ function Alerts() {
         <div className="page-content">
 
           <h1>Alerts</h1>
+          <SecurityCenterNav />
 
           <p>
-            Monitor and investigate security alerts
+            Review alerts created when employee activity reaches a High or Critical rule-based score. Delete false positives or duplicates; the same existing events will not immediately recreate a deleted alert.
           </p>
 
 
@@ -352,6 +367,7 @@ function Alerts() {
                       <th>Reason</th>
 
                       <th>Status</th>
+                      <th>Actions</th>
 
                     </tr>
 
@@ -365,13 +381,13 @@ function Alerts() {
                       <tr>
 
                         <td
-                          colSpan="6"
+                          colSpan="7"
                           style={{
                             textAlign: "center",
                             padding: "30px"
                           }}
                         >
-                          No alerts found
+                          {alerts.length === 0 ? "No alerts have been generated from monitored activity yet." : "No alerts match these filters."}
                         </td>
 
                       </tr>
@@ -390,7 +406,6 @@ function Alerts() {
                                 alert.createdAt
                               )}
                             </td>
-
 
                             <td>
                               {getUser(alert)}
@@ -464,6 +479,13 @@ function Alerts() {
                                 <option value="resolved">Resolved</option>
                               </select>
 
+                            </td>
+
+                            <td>
+                              <EmployeeAccessAction employee={alert.userId} context={{ alertId: alert._id }} onUpdated={(user) => setAlerts((current) => current.map((item) => item._id === alert._id ? { ...item, userId: user } : item))} />
+                              <button type="button" className="danger-button" disabled={updatingId === alert._id} onClick={() => removeAlert(alert)}>
+                                {updatingId === alert._id ? "Working…" : "Delete"}
+                              </button>
                             </td>
 
                           </tr>

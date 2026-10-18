@@ -4,6 +4,7 @@ import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
 import Panel from "../components/Panel";
 import RiskBadge from "../components/RiskBadge";
+import SecurityCenterNav from "../components/SecurityCenterNav";
 import { getUserBehavior, getUsers } from "../services/api";
 
 function UserBehavior() {
@@ -33,6 +34,7 @@ function UserBehavior() {
 
   return <div><Sidebar /><main><Navbar /><div className="page-content">
     <h1>User Behavior</h1><p>Compare recorded event counts with the immediately preceding period of equal length.</p>
+    <SecurityCenterNav />
     {error ? <p role="alert">Could not load behavior data: {error}</p> : null}
     <div className="behavior-toolbar"><div><label htmlFor="behavior-user">User</label><select id="behavior-user" className="filter-select" value={userId} onChange={(event) => setUserId(event.target.value)}><option value="">Select a user</option>{users.map((user) => <option key={user._id} value={user._id}>{user.name} · {user.email}</option>)}</select></div><div><label htmlFor="behavior-period">Period</label><select id="behavior-period" className="filter-select" value={days} onChange={(event) => setDays(Number(event.target.value))}><option value="1">Today vs prior day</option><option value="7">Last 7 days vs prior 7</option><option value="30">Last 30 days vs prior 30</option></select></div></div>
     {selected ? <div className="details-panel"><strong>{selected.name}</strong><span> · {selected.email}</span></div> : null}

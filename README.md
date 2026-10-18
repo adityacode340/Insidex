@@ -1,6 +1,27 @@
 # InsideX demonstration setup
 
-InsideX has three parts: the React admin console, the Node backend, and a Windows monitoring agent. For a two-laptop demo, run the backend and admin console on one laptop and the agent on the other. Both laptops need to be on the same trusted network, and the backend laptop needs internet access to MongoDB Atlas.
+InsideX has three parts: the Electron desktop console, the Node backend, and a Windows monitoring agent. The desktop app replaces opening the admin console in a browser. The backend remains a separate shared service so agents on other laptops can send their events to it. For a two-laptop demo, run the backend and desktop console on the admin laptop and the agent on the other. Both laptops need to be on the same trusted network, and the backend laptop needs internet access to MongoDB Atlas.
+
+## Run the desktop application
+
+Start the backend on the computer hosting MongoDB access (see the backend setup below). From `frontend`, run the desktop app in development mode:
+
+```powershell
+npm run desktop:install
+npm run desktop:dev
+```
+
+`desktop:install` installs the project dependencies and downloads the Electron runtime once. It requires an internet connection. If setup was interrupted earlier, run it again before launching the desktop app.
+
+To create a Windows installer, run this from `frontend`:
+
+```powershell
+npm run desktop:dist
+```
+
+The installer is written to `frontend/release`. Install and open InsideX, then enter the backend URL on the login page. Use `http://localhost:5000/api` when the backend is on the same computer, or `http://<backend-laptop-ip>:5000/api` when it is on another computer. The backend laptop's local address can be found with `ipconfig`. Save the same URL under **Settings → Backend connection** if it changes later.
+
+The desktop installer packages the console only. Keep the backend running separately on the server laptop; do not put its `.env` secrets in the desktop installer. The monitoring agent continues to send data directly to that backend URL.
 
 ## 1. Start the backend laptop
 
@@ -33,16 +54,21 @@ npm run dev -- --host 0.0.0.0
 
 Open `http://localhost:5173` on the backend laptop. The landing page is the login screen; the admin is redirected to the admin dashboard after signing in. From **Users**, create an employee account for each monitored laptop and use that employee's credentials in its agent setup. This attributes the device and collected activity to that employee. To view the console on the second laptop too, allow inbound TCP port 5173 on the trusted/private network and open `http://192.168.1.20:5173` there.
 
-## 3. Start monitoring on the second laptop
+## 3. Install automatic monitoring on the second laptop
 
-Copy the `monitoring-agent` folder to the second Windows laptop. Install Python 3, then run these commands in PowerShell in that folder to start the agent directly:
+Copy the `monitoring-agent` folder to the second Windows laptop and install Python 3. In PowerShell opened in that folder, run the installer once:
 
 ```powershell
-python -m pip install -r requirements.txt
-python agent.py
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install-agent.ps1
 ```
 
-The agent asks for the backend URL and InsideX sign-in. Enter `http://192.168.1.20:5000/api`, then use the employee account created for this laptop. It obtains a one-day signed token in memory and starts monitoring that Windows account's Desktop, Documents, and Downloads folders. It also watches process starts and USB connection changes. Change `INSIDEX_MONITORED_FOLDER_1`, `_2`, or `_3` in the script environment if you want different folders. Alternatively, `Set-ExecutionPolicy -Scope Process Bypass` followed by `./start-agent.ps1` runs the PowerShell setup shortcut.
+The installer asks for the backend URL and the employee account created for this laptop. It stores the password encrypted for the current Windows account, registers a hidden Task Scheduler job, and starts the agent. From then on it starts at that Windows account's sign-in without manually running Python. The launcher renews its one-day backend token by restarting the agent before the token expires. The saved credential is tied to this Windows user on this laptop; run the installer separately on each monitored laptop. Do not copy `agent-settings.json` to another laptop or Windows account.
+
+The agent monitors the signed-in Windows account's Desktop, Documents, and Downloads folders, including redirected locations such as OneDrive. It also watches process starts and USB connection changes. Override the three default folders with `INSIDEX_MONITORED_FOLDER_1`, `_2`, or `_3`; add selected extra folders using `INSIDEX_EXTRA_MONITORED_FOLDERS` separated by semicolons in Windows. The manual `python agent.py` and `start-agent.ps1` flows remain available for troubleshooting.
+
+The background agent logs are stored under `%LOCALAPPDATA%\InsideX`. To remove automatic startup for the current Windows account, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\uninstall-agent.ps1` from the copied `monitoring-agent` folder.
+
+Install and run the agent separately on each employee laptop, while signed into the Windows account whose folders should be monitored. Each agent detects that laptop's computer name and that Windows account's known folders; it does not use the developer laptop's paths or monitor every account on the computer. The employee's InsideX sign-in determines which employee owns the submitted activity.
 
 The Devices page should show the second computer as online within a few seconds. Create, rename, or delete a small file in a monitored folder, start an application, or connect a USB drive to demonstrate events on the Activities page. Stop monitoring with Ctrl+C; the device becomes offline after two minutes without a check-in. If the token expires, run the script again and sign in again.
 

@@ -7,7 +7,7 @@ const router = express.Router();
 
 router.get("/", requireAuth, requireAdmin, async (_req, res) => {
   try {
-    const incidents = await Incident.find().populate("userId", "name email").populate("createdBy", "name email").sort({ createdAt: -1 }).lean();
+    const incidents = await Incident.find().populate("userId", "name email status suspendedAt suspensionReason").populate("createdBy", "name email").sort({ createdAt: -1 }).lean();
     res.json({ success: true, incidents });
   } catch (error) {
     console.error("Incident list error:", error.message);
@@ -41,6 +41,17 @@ router.patch("/:incidentId/status", requireAuth, requireAdmin, async (req, res) 
   } catch (error) {
     console.error("Incident update error:", error.message);
     res.status(500).json({ success: false, message: "Failed to update incident" });
+  }
+});
+
+router.delete("/:incidentId", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const incident = await Incident.findByIdAndDelete(req.params.incidentId);
+    if (!incident) return res.status(404).json({ success: false, message: "Incident not found" });
+    res.json({ success: true, message: "Incident deleted" });
+  } catch (error) {
+    console.error("Incident delete error:", error.message);
+    res.status(500).json({ success: false, message: "Failed to delete incident" });
   }
 });
 

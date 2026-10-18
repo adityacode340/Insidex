@@ -30,6 +30,11 @@ def send_activity(activity_type, action, details):
                 f"[-] Server returned {response.status_code}: "
                 f"{response.text}"
             )
+            try:
+                if response.status_code == 403 and response.json().get("code") == "ACCOUNT_SUSPENDED":
+                    config.AGENT_SUSPENDED = True
+            except ValueError:
+                pass
 
     except requests.exceptions.RequestException as error:
         print(f"[-] Could not connect to InsideX backend: {error}")
@@ -46,5 +51,10 @@ def send_heartbeat():
         )
         if not response.ok:
             print(f"[-] Device check-in failed ({response.status_code}): {response.text}")
+            try:
+                if response.status_code == 403 and response.json().get("code") == "ACCOUNT_SUSPENDED":
+                    config.AGENT_SUSPENDED = True
+            except ValueError:
+                pass
     except requests.exceptions.RequestException as error:
         print(f"[-] Could not check in with InsideX backend: {error}")

@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { RequireAuth } from "./components/AuthGuard";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
@@ -12,12 +12,14 @@ import UserBehavior from "./pages/UserBehavior";
 import Alerts from "./pages/Alerts";
 import Incidents from "./pages/Incidents";
 import Reports from "./pages/Reports";
+import Profile from "./pages/Profile";
+import Settings from "./pages/Settings";
 
 const adminPage = (page) => <RequireAuth role="admin">{page}</RequireAuth>;
 
 function App() {
   return (
-    <BrowserRouter>
+    <HashRouter>
       <Routes>
         <Route path="/" element={<Login />} />
         <Route path="/login" element={<Login />} />
@@ -32,9 +34,11 @@ function App() {
         <Route path="/alerts" element={adminPage(<Alerts />)} />
         <Route path="/incidents" element={adminPage(<Incidents />)} />
         <Route path="/reports" element={adminPage(<Reports />)} />
+        <Route path="/profile" element={<RequireAuth><Profile /></RequireAuth>} />
+        <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
+    </HashRouter>
   );
 }
 

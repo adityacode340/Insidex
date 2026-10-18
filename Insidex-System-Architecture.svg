@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="980" viewBox="0 0 1600 980" role="img" aria-labelledby="title desc">
+  <title id="title">InsideX System Architecture</title>
+  <desc id="desc">Architecture diagram showing a Windows laptop monitoring agent sending selected activity to a Node.js and Express API, which communicates with MongoDB Atlas and a web dashboard.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth"><path d="M1,1 L11,6 L1,11 z" fill="#52657a"/></marker>
+    <marker id="arrowTeal" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth"><path d="M1,1 L11,6 L1,11 z" fill="#138a8a"/></marker>
+    <style>
+      .title{font:700 38px 'Segoe UI',Arial,sans-serif;fill:#14263d}.subtitle{font:400 18px 'Segoe UI',Arial,sans-serif;fill:#52657a}
+      .cardTitle{font:700 23px 'Segoe UI',Arial,sans-serif;fill:#14263d}.cardSub{font:600 16px 'Segoe UI',Arial,sans-serif;fill:#138a8a}
+      .body{font:400 17px 'Segoe UI',Arial,sans-serif;fill:#34465b}.small{font:400 15px 'Segoe UI',Arial,sans-serif;fill:#52657a}
+      .flow{font:600 15px 'Segoe UI',Arial,sans-serif;fill:#34465b}.foot{font:400 14px 'Segoe UI',Arial,sans-serif;fill:#68798b}
+    </style>
+  </defs>
+  <rect width="1600" height="980" fill="#f5f8fc"/>
+  <text x="800" y="68" text-anchor="middle" class="title">InsideX System Architecture</text>
+  <text x="800" y="103" text-anchor="middle" class="subtitle">Endpoint monitoring, API services, centralized storage, and dashboard review</text>
+
+  <!-- Windows endpoint -->
+  <rect x="70" y="210" width="405" height="540" rx="22" fill="#ffffff" stroke="#cbd7e5" stroke-width="2"/>
+  <rect x="70" y="210" width="405" height="92" rx="22" fill="#e8f1fb"/>
+  <path d="M70 280h405v22H70z" fill="#e8f1fb"/>
+  <rect x="101" y="234" width="40" height="35" rx="4" fill="#2878bd"/>
+  <path d="M121 234v35M101 251h40" stroke="#fff" stroke-width="3"/>
+  <text x="160" y="250" class="cardTitle">Windows Laptop</text>
+  <text x="160" y="277" class="cardSub">Python Monitoring Agent</text>
+  <text x="108" y="346" class="body">Collects selected endpoint activity</text>
+  <circle cx="119" cy="393" r="5" fill="#138a8a"/><text x="137" y="399" class="body">System activity (psutil)</text>
+  <circle cx="119" cy="435" r="5" fill="#138a8a"/><text x="137" y="441" class="body">File monitoring</text>
+  <circle cx="119" cy="477" r="5" fill="#138a8a"/><text x="137" y="483" class="body">Removable drive / USB monitoring</text>
+  <rect x="105" y="536" width="335" height="126" rx="14" fill="#f2f7fb" stroke="#d7e2ee"/>
+  <text x="126" y="571" class="cardSub">Agent responsibilities</text>
+  <text x="126" y="603" class="small">• Detect supported events</text>
+  <text x="126" y="630" class="small">• Prepare activity records</text>
+  <text x="126" y="657" class="small">• Submit records to the API</text>
+
+  <!-- Backend -->
+  <rect x="595" y="210" width="410" height="540" rx="22" fill="#ffffff" stroke="#cbd7e5" stroke-width="2"/>
+  <rect x="595" y="210" width="410" height="92" rx="22" fill="#e6f5f3"/>
+  <path d="M595 280h410v22H595z" fill="#e6f5f3"/>
+  <path d="M628 242h37v29h-37zM635 235h37v29" fill="none" stroke="#138a8a" stroke-width="3"/>
+  <text x="688" y="250" class="cardTitle">Backend API</text>
+  <text x="688" y="277" class="cardSub">Node.js · Express</text>
+  <text x="633" y="346" class="body">Processes application requests</text>
+  <circle cx="644" cy="393" r="5" fill="#138a8a"/><text x="662" y="399" class="body">Authentication and request handling</text>
+  <circle cx="644" cy="435" r="5" fill="#138a8a"/><text x="662" y="441" class="body">Activity and device operations</text>
+  <circle cx="644" cy="477" r="5" fill="#138a8a"/><text x="662" y="483" class="body">Basic risk checks and alerts</text>
+  <rect x="630" y="536" width="340" height="126" rx="14" fill="#f2f8f8" stroke="#d2e8e5"/>
+  <text x="651" y="571" class="cardSub">API responsibilities</text>
+  <text x="651" y="603" class="small">• Validate and process requests</text>
+  <text x="651" y="630" class="small">• Read and write project records</text>
+  <text x="651" y="657" class="small">• Return data to the dashboard</text>
+
+  <!-- Database -->
+  <rect x="1185" y="210" width="345" height="230" rx="22" fill="#ffffff" stroke="#cbd7e5" stroke-width="2"/>
+  <rect x="1185" y="210" width="345" height="92" rx="22" fill="#eef4e8"/>
+  <path d="M1219 239c0-10 27-17 48-17s48 7 48 17v38c0 10-27 17-48 17s-48-7-48-17z" fill="#5d963e"/>
+  <ellipse cx="1267" cy="239" rx="48" ry="17" fill="#77ad55"/>
+  <path d="M1219 258c0 10 27 17 48 17s48-7 48-17M1219 277c0 10 27 17 48 17s48-7 48-17" fill="none" stroke="#eaf5e3" stroke-width="2"/>
+  <text x="1330" y="250" class="cardTitle">Database</text>
+  <text x="1330" y="277" class="cardSub">MongoDB Atlas</text>
+  <text x="1220" y="342" class="body">Stores project records</text>
+  <text x="1220" y="375" class="small">Users · Devices · Activity · Alerts*</text>
+  <text x="1220" y="407" class="foot">*Include only collections present in the build.</text>
+
+  <!-- Dashboard -->
+  <rect x="1185" y="520" width="345" height="230" rx="22" fill="#ffffff" stroke="#cbd7e5" stroke-width="2"/>
+  <rect x="1185" y="520" width="345" height="92" rx="22" fill="#f4ecfb"/>
+  <rect x="1220" y="544" width="66" height="44" rx="5" fill="none" stroke="#8060aa" stroke-width="3"/>
+  <path d="M1230 578v-12h10v12M1247 578v-20h10v20M1264 578v-9h10v9M1253 588h21" fill="none" stroke="#8060aa" stroke-width="3"/>
+  <text x="1305" y="560" class="cardTitle">Web Dashboard</text>
+  <text x="1305" y="587" class="cardSub">Authorized user interface</text>
+  <text x="1220" y="653" class="body">Reviews available system data</text>
+  <text x="1220" y="686" class="small">Users · Devices · Activity · Risk alerts</text>
+  <text x="1220" y="718" class="small">Requests data through the backend API</text>
+
+  <!-- Flows -->
+  <path d="M475 385 H595" fill="none" stroke="#138a8a" stroke-width="4" marker-end="url(#arrowTeal)"/>
+  <rect x="476" y="331" width="119" height="42" rx="10" fill="#f5f8fc"/>
+  <text x="535" y="349" text-anchor="middle" class="flow">Activity data</text>
+  <text x="535" y="367" text-anchor="middle" class="foot">HTTPS/API</text>
+
+  <path d="M1005 330 H1185" fill="none" stroke="#52657a" stroke-width="3.5" marker-end="url(#arrow)"/>
+  <rect x="1015" y="277" width="158" height="42" rx="10" fill="#f5f8fc"/>
+  <text x="1094" y="295" text-anchor="middle" class="flow">Read / write</text>
+  <text x="1094" y="313" text-anchor="middle" class="foot">database operations</text>
+
+  <path d="M1185 387 H1110 V475 H1005" fill="none" stroke="#52657a" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="1087" y="466" text-anchor="middle" class="foot">Stored records</text>
+
+  <path d="M1185 600 H1005" fill="none" stroke="#8060aa" stroke-width="2.5" stroke-dasharray="8 7" marker-end="url(#arrow)"/>
+  <rect x="1015" y="548" width="153" height="42" rx="10" fill="#f5f8fc"/>
+  <text x="1091" y="566" text-anchor="middle" class="flow">Dashboard request</text>
+  <text x="1091" y="584" text-anchor="middle" class="foot">through API</text>
+
+  <path d="M1005 680 H1185" fill="none" stroke="#8060aa" stroke-width="3.5" marker-end="url(#arrow)"/>
+  <rect x="1015" y="693" width="153" height="42" rx="10" fill="#f5f8fc"/>
+  <text x="1091" y="711" text-anchor="middle" class="flow">API response</text>
+  <text x="1091" y="729" text-anchor="middle" class="foot">dashboard data</text>
+
+  <text x="800" y="880" text-anchor="middle" class="foot">InsideX architecture overview · Confirm implementation-specific fields and protocols against the submitted project version</text>
+</svg>
+

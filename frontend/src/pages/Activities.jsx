@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import "../App.css";
 import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
+import { Link } from "react-router-dom";
 import { getActivities } from "../services/api";
 
 function Activities() {
@@ -11,7 +12,6 @@ function Activities() {
   const [search, setSearch] = useState("");
   const [userFilter, setUserFilter] = useState("All Users");
   const [activityFilter, setActivityFilter] = useState("All Activities");
-  const [riskFilter, setRiskFilter] = useState("All Risk Levels");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -210,19 +210,6 @@ function Activities() {
         }
 
 
-        // Risk filter
-        if (riskFilter !== "All Risk Levels") {
-
-          const risk =
-            activity.riskLevel ||
-            activity.risk ||
-            "Unscored";
-
-          if (risk !== riskFilter) {
-            return false;
-          }
-        }
-
         return true;
       });
 
@@ -230,8 +217,7 @@ function Activities() {
     activities,
     search,
     userFilter,
-    activityFilter,
-    riskFilter
+    activityFilter
   ]);
 
 
@@ -310,55 +296,6 @@ function Activities() {
   }
 
 
-  // ==========================================
-  // RESULT
-  // ==========================================
-
-  function getResult(activity) {
-    return activity._id ? "Recorded" : "—";
-  }
-
-
-  // ==========================================
-  // RISK
-  // ==========================================
-
-  function getRisk(activity) {
-
-    return (
-      activity.riskLevel ||
-      activity.risk ||
-      "Unscored"
-    );
-  }
-
-
-  // ==========================================
-  // RISK CSS
-  // ==========================================
-
-  function getRiskClass(risk) {
-
-    switch (risk) {
-
-      case "Critical":
-        return "risk-critical";
-
-      case "High":
-        return "risk-high";
-
-      case "Medium":
-        return "risk-medium";
-
-      case "Unscored":
-        return "risk-unscored";
-
-      default:
-        return "risk-low";
-    }
-  }
-
-
   return (
     <div>
 
@@ -373,8 +310,9 @@ function Activities() {
           <h1>Activities</h1>
 
           <p>
-            Monitor user activities and security events
+            Events received from employees’ monitoring agents. Each row shows an observed action; risk is calculated for an employee over time, not assigned to each event.
           </p>
+          <div className="clarity-note"><strong>Need risk context?</strong> Open the <Link to="/risk-analysis">Security Center</Link> to see an employee’s seven-day rule-based score and the events that contributed to it.</div>
 
 
           {/* Filters */}
@@ -438,6 +376,7 @@ function Activities() {
                 Logout
               </option>
 
+
               <option>
                 Application Started
               </option>
@@ -468,40 +407,6 @@ function Activities() {
 
             </select>
 
-
-            <select
-              className="filter-select"
-              value={riskFilter}
-              onChange={(event) =>
-                setRiskFilter(event.target.value)
-              }
-            >
-
-              <option>
-                All Risk Levels
-              </option>
-
-              <option>
-                Low
-              </option>
-
-              <option>
-                Medium
-              </option>
-
-              <option>
-                High
-              </option>
-
-              <option>
-                Critical
-              </option>
-
-              <option>
-                Unscored
-              </option>
-
-            </select>
 
           </div>
 
@@ -568,12 +473,10 @@ function Activities() {
                     <tr>
 
                       <th>Time</th>
-                      <th>User</th>
+                      <th>Employee</th>
                       <th>Device</th>
                       <th>Activity</th>
                       <th>Resource</th>
-                      <th>Result</th>
-                      <th>Risk</th>
 
                     </tr>
 
@@ -587,13 +490,13 @@ function Activities() {
                       <tr>
 
                         <td
-                          colSpan="7"
+                          colSpan="5"
                           style={{
                             textAlign: "center",
                             padding: "30px"
                           }}
                         >
-                          No activities found
+                          {activities.length === 0 ? "No events have been received yet. Start the monitoring agent on an employee laptop and perform a monitored action." : "No events match these filters. Clear or change the filters to see more."}
                         </td>
 
                       </tr>
@@ -602,9 +505,6 @@ function Activities() {
 
                       filteredActivities.map(
                         (activity, index) => {
-
-                          const risk =
-                            getRisk(activity);
 
                           return (
 
@@ -634,28 +534,6 @@ function Activities() {
 
                               <td>
                                 {getResource(activity)}
-                              </td>
-
-                              <td>
-
-                                <span
-                                  className="result-recorded"
-                                >
-                                  {getResult(activity)}
-                                </span>
-
-                              </td>
-
-                              <td>
-
-                                <span
-                                  className={
-                                    getRiskClass(risk)
-                                  }
-                                >
-                                  {risk}
-                                </span>
-
                               </td>
 
                             </tr>

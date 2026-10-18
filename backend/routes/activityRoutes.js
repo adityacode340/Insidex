@@ -1,6 +1,7 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
 const Activity = require("../models/Activity");
+const User = require("../models/User");
 const { requireAuth, requireAdmin } = require("../middleware/authMiddleware");
 const { storeAgentActivity } = require("../services/activityService");
 
@@ -37,6 +38,9 @@ router.post("/", async (req, res) => {
     }
 
     const userId = agentUser.id;
+    const user = await User.findById(userId).select("status").lean();
+    if (!user) return res.status(401).json({ success: false, message: "Agent account no longer exists" });
+    if (user.status === "suspended") return res.status(403).json({ success: false, code: "ACCOUNT_SUSPENDED", message: "This employee account is suspended; activity upload is disabled." });
     if (requestedUserId && String(requestedUserId) !== String(userId)) {
       return res.status(403).json({ success: false, message: "Agent account does not match activity user" });
     }

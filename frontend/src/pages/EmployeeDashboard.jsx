@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import "../App.css";
 import Sidebar from "../components/Sidebar";
 import Navbar from "../components/Navbar";
+import MonitoringStatus from "../components/MonitoringStatus";
 import { getMyDashboard } from "../services/api";
 
 function EmployeeDashboard() {
@@ -54,22 +55,15 @@ function EmployeeDashboard() {
       <section className="employee-stats" aria-label="Your monitoring statistics">
         <div className="employee-stat"><span>Activities recorded</span><strong>{dashboard.stats.totalActivities}</strong><small>All recorded events</small></div>
         <div className="employee-stat"><span>Last 24 hours</span><strong>{dashboard.stats.last24Hours}</strong><small>{dashboard.stats.last7Days} over the last 7 days</small></div>
-        <div className="employee-stat"><span>Monitored devices</span><strong>{dashboard.stats.deviceCount}</strong><small>{dashboard.stats.onlineDevices} currently online</small></div>
-        <div className="employee-stat"><span>Risk indicator</span><strong className={riskClass(dashboard.stats.riskLevel)}>{dashboard.stats.riskLevel}</strong><small>{dashboard.stats.riskScore}/100 · last {dashboard.stats.riskPeriodDays} days</small></div>
+        <div className="employee-stat"><span>Active alerts</span><strong>{dashboard.stats.activeAlerts}</strong><small>{dashboard.stats.activeAlerts ? "Review the indicators below" : "No active alerts on your account"}</small></div>
+        <div className="employee-stat"><span>Risk indicator</span><strong className={dashboard.stats.last7Days ? riskClass(dashboard.stats.riskLevel) : "risk-none"}>{dashboard.stats.last7Days ? dashboard.stats.riskLevel : "No data"}</strong><small>{dashboard.stats.last7Days ? `${dashboard.stats.riskScore}/100 · last ${dashboard.stats.riskPeriodDays} days` : "No events to assess in the last 7 days"}</small></div>
       </section>
+      <MonitoringStatus online={dashboard.stats.onlineDevices} total={dashboard.stats.deviceCount} employee />
 
-      <section className="employee-panels">
-        <div className="details-panel employee-device-panel"><h2>My devices</h2>
-          {dashboard.devices.length ? dashboard.devices.map((device) => <div className="details-row" key={device._id}>
-            <span>{device.name}<small>{device.operatingSystem} · Last check-in {device.lastSeen ? new Date(device.lastSeen).toLocaleString() : "Not yet seen"}</small></span>
-            <span className={device.status === "online" ? "device-online" : "device-offline"}>{device.status === "online" ? "Online" : "Offline"}</span>
-          </div>) : <p>No monitoring agent has checked in to your account yet.</p>}
-        </div>
-        <div className="details-panel employee-review-panel"><h2>Activity indicators</h2>
-          <p className="employee-note">These rule-based indicators identify events that may need review. They are not a conclusion that wrongdoing occurred.</p>
-          {dashboard.stats.riskReasons.length ? <ul>{dashboard.stats.riskReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul> : <p>No review indicators were found in your recent risk window.</p>}
-          <div className="employee-alert-count">Active alerts on your account <strong>{dashboard.stats.activeAlerts}</strong></div>
-        </div>
+      <section className="details-panel employee-review-panel">
+        <h2>Activity indicators</h2>
+        <p className="employee-note">These rule-based indicators highlight recorded events that may need review. They are not a conclusion that wrongdoing occurred.</p>
+        {dashboard.stats.riskReasons.length ? <ul>{dashboard.stats.riskReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul> : <p>{dashboard.pagination.total ? "No rule-based review indicators were found in the last seven days." : "Indicators will be explained here after your agent sends activity. No events does not mean the account was assessed."}</p>}
       </section>
 
       <section className="details-panel employee-activity-panel"><div className="employee-activity-heading"><div><h2>My activity history</h2><p>{dashboard.pagination.total} recorded events · newest first</p></div><span>Updated {new Date(dashboard.calculatedAt).toLocaleTimeString()}</span></div>
@@ -77,7 +71,7 @@ function EmployeeDashboard() {
           {dashboard.activities.length ? dashboard.activities.map((activity) => <tr key={activity._id}>
             <td>{new Date(activity.timestamp).toLocaleString()}</td><td>{activity.deviceId}</td><td>{activityName(activity)}</td><td>{resourceName(activity)}</td>
             <td>{activity.reviewReasons?.length ? <span className="employee-event-review" title={activity.reviewReasons.join(", ")}>{activity.reviewReasons.join(" · ")}</span> : <span className="employee-event-normal">No indicator</span>}</td>
-          </tr>) : <tr><td colSpan="5">No activity has been recorded for your account.</td></tr>}
+          </tr>) : <tr><td colSpan="5" className="employee-empty-cell">No events recorded yet. Start the agent and perform a monitored action; it will appear here automatically.</td></tr>}
         </tbody></table></div>
         {dashboard.pagination.hasMore ? <button className="secondary-button employee-load-more" onClick={loadMore} disabled={loadingMore}>{loadingMore ? "Loading…" : "Load older activity"}</button> : null}
       </section>
