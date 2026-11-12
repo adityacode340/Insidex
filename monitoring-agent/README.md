@@ -7,7 +7,7 @@ The agent runs for one Windows user and sends activity to the shared InsideX bac
 - **Files:** create, modify, delete, and move notifications below the selected folders. It sends the file name and full path; it never opens or uploads file contents.
 - **Applications:** newly observed process names and process IDs, sampled about every five seconds. It does not collect command lines, window titles, or application contents.
 - **Windows sessions:** changes in the set of usernames reported by `psutil.users()`. These are approximate observation times from polling, not authoritative Windows sign-in/sign-out timestamps. Some Windows configurations may not expose the session list.
-- **Removable drives:** Windows volume-arrival/removal notices for drive letters Windows classifies as removable. It does not read file contents or device serial numbers. Some external storage devices may be classified by Windows as fixed disks and therefore not appear in this event stream.
+- **Removable drives:** Windows volume-arrival/removal notices plus a two-second scan of mounted drive letters classified as removable. The listener retries automatically if its Windows message loop stops. It does not read file contents or device serial numbers. Some external storage devices may be classified by Windows as fixed disks and therefore not appear in this event stream.
 - **Device check-in:** device name, operating system, account, and last-seen time so the admin can see whether the agent is connected.
 
 It does **not** collect keystrokes, screenshots, browser page contents, webcam or microphone data, clipboard contents, or file contents. Collection is limited to the configured folders and the event types listed above; it is not a complete record of everything done on the laptop.
@@ -58,7 +58,7 @@ python agent.py --clear-rejected
 
 ## Collection folders
 
-By default, the agent watches this Windows account's Desktop, Documents, and Downloads known folders recursively. Redirected locations such as OneDrive are resolved from the Windows user-folder registry. Missing or unreadable locations are reported at startup and do not stop the other monitors.
+By default, the agent watches this Windows account's Desktop, Documents, and Downloads known folders recursively. Redirected locations such as OneDrive are resolved from the Windows user-folder registry. Generated or high-churn folders such as `.git`, `node_modules`, virtual environments, build output, and common caches are skipped to keep the activity feed useful. Missing or unreadable locations are reported at startup and do not stop the other monitors.
 
 Override a default using `INSIDEX_MONITORED_FOLDER_1`, `_2`, or `_3`. Add selected folders with `INSIDEX_EXTRA_MONITORED_FOLDERS`, separated by semicolons in Windows. These are environment variables for the Windows account running the agent; inspect the resulting paths with `python agent.py --policy` before starting.
 

@@ -87,10 +87,10 @@ export async function getAlerts() {
     return apiRequest("/alerts");
 }
 
-export async function updateAlertStatus(alertId, status) {
+export async function updateAlertStatus(alertId, status, resetRiskScore = false) {
     return apiRequest(`/alerts/${alertId}/status`, {
         method: "PUT",
-        body: JSON.stringify({ status })
+        body: JSON.stringify({ status, resetRiskScore })
     });
 }
 

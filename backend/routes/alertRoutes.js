@@ -3,6 +3,7 @@ const Alert = require("../models/Alert");
 const Incident = require("../models/Incident");
 const mongoose = require("mongoose");
 const RiskProfile = require("../models/RiskProfile");
+const AdminAction = require("../models/AdminAction");
 const { calculateUserRisk } = require("../services/riskService");
 const { requireAuth, requireAdmin } = require("../middleware/authMiddleware");
 
@@ -88,7 +89,7 @@ router.put("/:alertId/status", requireAuth, requireAdmin, async (req, res) => {
 
         if (!mongoose.isValidObjectId(req.params.alertId)) return res.status(400).json({ success: false, message: "Invalid alert reference" });
 
-        const { status } = req.body;
+        const { status, resetRiskScore = false } = req.body || {};
 
         const allowedStatuses = [
             "active",
@@ -104,15 +105,14 @@ router.put("/:alertId/status", requireAuth, requireAdmin, async (req, res) => {
             });
         }
 
-        const alert = await Alert.findByIdAndUpdate(
-            req.params.alertId,
-            {
-                status: status
-            },
-            {
-                returnDocument: "after"
-            }
-        ).populate("userId", "name email status suspendedAt suspensionReason");
+        if (typeof resetRiskScore !== "boolean") {
+            return res.status(400).json({ success: false, message: "resetRiskScore must be true or false" });
+        }
+        if (resetRiskScore && status !== "resolved") {
+            return res.status(400).json({ success: false, message: "The risk score can only be reset while resolving an alert" });
+        }
+
+        const alert = await Alert.findById(req.params.alertId);
 
         if (!alert) {
 
@@ -122,16 +122,68 @@ router.put("/:alertId/status", requireAuth, requireAdmin, async (req, res) => {
             });
         }
 
+        let resetRisk = null;
+        if (resetRiskScore) {
+            const resetAt = new Date();
+            await RiskProfile.findOneAndUpdate(
+                { userId: alert.userId },
+                { $set: {
+                    riskScore: 0,
+                    riskLevel: "Low",
+                    reasons: [],
+                    activityCount: 0,
+                    periodDays: 7,
+                    calculatedAt: resetAt,
+                    riskResetAt: resetAt,
+                    alertSuppressedAt: null,
+                } },
+                { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+            );
+            resetRisk = await calculateUserRisk(alert.userId);
+            await RiskProfile.findOneAndUpdate(
+                { userId: alert.userId },
+                { $set: {
+                    riskScore: resetRisk.riskScore,
+                    riskLevel: resetRisk.riskLevel,
+                    reasons: resetRisk.reasons,
+                    activityCount: resetRisk.activityCount,
+                    periodDays: resetRisk.periodDays,
+                    calculatedAt: resetRisk.calculatedAt,
+                    riskResetAt: resetAt,
+                } },
+                { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
+            );
+        }
+
+        alert.status = status;
+        await alert.save();
+        await alert.populate("userId", "name email status suspendedAt suspensionReason");
+
+        if (resetRiskScore) {
+            await AdminAction.create({
+                actorId: req.auth.id,
+                targetUserId: alert.userId._id,
+                action: "risk_reset",
+                reason: "Risk score reset while resolving alert; previous activity history retained",
+                alertId: alert._id,
+            });
+        }
+
         const incident = await Incident.findOne({ alertId: alert._id });
         if (incident && incident.status !== "resolved") {
-            incident.timeline.push({ type: "status", message: `Linked alert marked ${status} by administrator`, actorId: req.auth.id });
+            incident.timeline.push({
+                type: "status",
+                message: `Linked alert marked ${status} by administrator${resetRiskScore ? "; employee risk scoring restarted from this time, with prior activity preserved" : ""}`,
+                actorId: req.auth.id,
+            });
             await incident.save();
         }
 
         res.json({
             success: true,
-            message: "Alert status updated",
-            alert
+            message: resetRiskScore ? "Alert resolved and risk score reset. Previous activity history was retained." : "Alert status updated",
+            alert: { ...alert.toObject(), incident: incident ? { _id: incident._id, title: incident.title, status: incident.status, severity: incident.severity } : null },
+            risk: resetRisk,
         });
 
     } catch (error) {

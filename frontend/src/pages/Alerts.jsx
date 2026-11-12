@@ -21,6 +21,8 @@ function Alerts() {
   const [riskFilter, setRiskFilter] =
     useState("All Risk Levels");
   const [updatingId, setUpdatingId] = useState("");
+  const [resolveTarget, setResolveTarget] = useState(null);
+  const [notice, setNotice] = useState("");
 
 
   // ==========================================
@@ -69,11 +71,14 @@ function Alerts() {
 
   }, []);
 
-  async function changeStatus(alertId, status) {
+  async function changeStatus(alertId, status, resetRiskScore = false) {
     setUpdatingId(alertId);
+    setError("");
     try {
-      const result = await updateAlertStatus(alertId, status);
+      const result = await updateAlertStatus(alertId, status, resetRiskScore);
       setAlerts((current) => current.map((alert) => alert._id === alertId ? result.alert : alert));
+      setNotice(result.message || "Alert status updated.");
+      setResolveTarget(null);
     } catch (error) {
       setError(error.message);
     } finally {
@@ -250,8 +255,10 @@ function Alerts() {
           <SecurityCenterNav />
 
           <p>
-            Review alerts created when employee activity reaches a High or Critical rule-based score. Delete false positives or duplicates; the same existing events will not immediately recreate a deleted alert.
+            Review alerts raised by High or Critical risk scores or specific events such as removable-drive insertion. When resolving an alert, you can optionally reset future risk scoring while preserving the activity history.
           </p>
+
+          {notice ? <p className="alert-success-note" role="status">{notice}</p> : null}
 
 
           {/* ==================================
@@ -501,7 +508,10 @@ function Alerts() {
                                 aria-label={`Update alert status for ${getUser(alert)}`}
                                 value={alert.status}
                                 disabled={updatingId === alert._id}
-                                onChange={(event) => changeStatus(alert._id, event.target.value)}
+                                onChange={(event) => {
+                                  if (event.target.value === "resolved") setResolveTarget(alert);
+                                  else changeStatus(alert._id, event.target.value);
+                                }}
                               >
                                 <option value="active">Active</option>
                                 <option value="reviewed">Reviewed</option>
@@ -544,6 +554,24 @@ function Alerts() {
           </div>
 
         </div>
+
+        {resolveTarget ? (
+          <div className="resolve-alert-backdrop">
+            <section className="resolve-alert-dialog" role="dialog" aria-modal="true" aria-labelledby="resolve-alert-title" aria-describedby="resolve-alert-description">
+              <h2 id="resolve-alert-title">Resolve alert for {getUser(resolveTarget)}?</h2>
+              <p id="resolve-alert-description">Choose whether this employee’s future risk score should start fresh. Existing activities and this alert remain in the audit history either way.</p>
+              <div className="resolve-alert-options">
+                <div><strong>Resolve only</strong><span>Keep recent activity in the normal seven-day risk calculation.</span></div>
+                <div><strong>Resolve and reset score</strong><span>Start a new scoring window now. Earlier activity stays visible but no longer contributes to future risk scores.</span></div>
+              </div>
+              <div className="resolve-alert-actions">
+                <button type="button" className="secondary-button" disabled={updatingId === resolveTarget._id} onClick={() => setResolveTarget(null)}>Cancel</button>
+                <button type="button" className="secondary-button" disabled={updatingId === resolveTarget._id} onClick={() => changeStatus(resolveTarget._id, "resolved", false)}>{updatingId === resolveTarget._id ? "Resolving…" : "Resolve only"}</button>
+                <button type="button" className="primary-button" disabled={updatingId === resolveTarget._id} onClick={() => changeStatus(resolveTarget._id, "resolved", true)}>{updatingId === resolveTarget._id ? "Resetting…" : "Resolve + reset score"}</button>
+              </div>
+            </section>
+          </div>
+        ) : null}
 
       </main>
 

@@ -29,7 +29,7 @@ async function storeAgentActivity({ userId, deviceId, deviceName, operatingSyste
     throw error;
   }
   const activity = await Activity.create({ userId, deviceId, username: user.name, activityType, action, details, timestamp: timestamp || new Date(), eventId });
-  try { await evaluateAndAlert(userId); }
+  try { await evaluateAndAlert(userId, { forceAlert: activityType === "usb" && action === "device_connected" }); }
   catch (error) { console.error("Risk evaluation after activity failed:", error.message); }
   return { activity, duplicate: false };
 }

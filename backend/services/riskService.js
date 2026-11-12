@@ -6,7 +6,10 @@ const riskLevelFor = (score) => score >= 70 ? "Critical" : score >= 40 ? "High" 
 
 async function calculateUserRisk(userId, days = 7) {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-  const activities = await Activity.find({ userId, timestamp: { $gte: since } }).sort({ timestamp: -1 }).limit(1000).lean();
+  const profile = await RiskProfile.findOne({ userId }).select("riskResetAt").lean();
+  const resetAt = profile?.riskResetAt ? new Date(profile.riskResetAt) : null;
+  const effectiveSince = resetAt && resetAt > since ? resetAt : since;
+  const activities = await Activity.find({ userId, timestamp: { $gte: effectiveSince } }).sort({ timestamp: -1 }).limit(1000).lean();
   let score = 0;
   const reasons = [];
   const addReason = (points, reason, count = 1) => {
@@ -31,10 +34,10 @@ async function calculateUserRisk(userId, days = 7) {
   addReason(10, "Login outside usual hours", offHours);
   score = Math.min(score, 100);
   const riskLevel = riskLevelFor(score);
-  return { userId: String(userId), riskScore: score, riskLevel, reasons, activityCount: activities.length, lastActivityAt: activities[0]?.timestamp || null, periodDays: days, calculatedAt: new Date() };
+  return { userId: String(userId), riskScore: score, riskLevel, reasons, activityCount: activities.length, lastActivityAt: activities[0]?.timestamp || null, periodDays: days, riskResetAt: resetAt, calculatedAt: new Date() };
 }
 
-async function evaluateAndAlert(userId) {
+async function evaluateAndAlert(userId, { forceAlert = false } = {}) {
   const risk = await calculateUserRisk(userId);
   const profile = await RiskProfile.findOneAndUpdate(
     { userId },
@@ -44,13 +47,15 @@ async function evaluateAndAlert(userId) {
   );
   const elevated = risk.riskLevel === "High" || risk.riskLevel === "Critical";
   if (elevated && profile.alertSuppressedAt) {
-    if (!risk.lastActivityAt || new Date(risk.lastActivityAt) <= new Date(profile.alertSuppressedAt)) return risk;
+    if (!forceAlert && (!risk.lastActivityAt || new Date(risk.lastActivityAt) <= new Date(profile.alertSuppressedAt))) return risk;
     await RiskProfile.updateOne({ userId }, { $unset: { alertSuppressedAt: 1 } });
   }
   if (!elevated && profile.alertSuppressedAt) {
     await RiskProfile.updateOne({ userId }, { $unset: { alertSuppressedAt: 1 } });
   }
-  if (elevated) {
+  // USB insertion is a discrete event admins should review even when the
+  // employee's aggregate rule score remains Medium.
+  if (elevated || forceAlert) {
     await Alert.findOneAndUpdate(
       { userId, status: "active" },
       { $set: { riskScore: risk.riskScore, riskLevel: risk.riskLevel, reasons: risk.reasons } },

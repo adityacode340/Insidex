@@ -1,0 +1,31 @@
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+
+# Dependencies, builds, releases, and generated archives
+node_modules/
+**/node_modules/
+frontend/dist/
+frontend/release/
+*.zip
+*.exe
+
+# Python runtime artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs and local databases
+*.log
+*.sqlite
+*.sqlite3
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

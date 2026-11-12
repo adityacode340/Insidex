@@ -8,12 +8,41 @@ import config
 from api_client import send_activity
 
 
+# These folders change frequently as applications build, install, and cache
+# files. Monitoring them can bury useful employee activity in generated noise.
+IGNORED_DIRECTORY_NAMES = {
+    ".git",
+    ".hg",
+    ".svn",
+    ".vscode",
+    ".idea",
+    ".venv",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".cache",
+    "node_modules",
+    "__pycache__",
+    "venv",
+    "dist",
+    "build",
+    "coverage",
+}
+
+
 class FileActivityHandler(FileSystemEventHandler):
 
     def __init__(self):
         self.last_event = {}
 
+    @staticmethod
+    def _is_ignored_path(file_path):
+        normalized = os.path.normcase(os.path.abspath(file_path))
+        parts = normalized.replace("\\", "/").split("/")
+        return any(part in IGNORED_DIRECTORY_NAMES for part in parts)
+
     def _send_once(self, action, file_path, details):
+        if self._is_ignored_path(file_path):
+            return
         key = (action, os.path.normcase(file_path))
         now = time.monotonic()
         if len(self.last_event) > 5000:
@@ -72,6 +101,8 @@ class FileActivityHandler(FileSystemEventHandler):
 
         old_path = os.path.abspath(event.src_path)
         new_path = os.path.abspath(event.dest_path)
+        if self._is_ignored_path(old_path) or self._is_ignored_path(new_path):
+            return
 
         print(f"[FILE MOVED] {old_path} -> {new_path} (name and paths only; file contents are not read)")
 

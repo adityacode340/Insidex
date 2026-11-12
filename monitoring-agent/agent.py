@@ -284,6 +284,7 @@ def main():
 
     usb_monitor = USBMonitor()
     usb_monitor.start()
+    last_usb_monitor_check = time.monotonic()
     send_activity("system", "agent_started", {"message": "Monitoring agent started", "device": config.DEVICE_NAME})
     print("[STATUS] Agent is running. Use Ctrl+C to stop; use --status for diagnostics.")
 
@@ -312,6 +313,11 @@ def main():
                     except Exception as error:
                         file_observer = None
                         print(f"[MONITORING WARNING] File watcher restart failed and will be retried: {error}")
+            if now - last_usb_monitor_check >= 30:
+                last_usb_monitor_check = now
+                if os.name == "nt" and not usb_monitor.is_running:
+                    print("[MONITORING WARNING] USB listener is not running; retrying its startup.")
+                    usb_monitor.start()
             if now - last_heartbeat >= 15:
                 send_heartbeat()
                 last_heartbeat = now

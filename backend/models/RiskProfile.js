@@ -8,6 +8,7 @@ const riskProfileSchema = new mongoose.Schema({
   activityCount: { type: Number, default: 0 },
   periodDays: { type: Number, default: 7 },
   calculatedAt: { type: Date, default: Date.now },
+  riskResetAt: { type: Date, default: null },
   alertSuppressedAt: { type: Date, default: null },
 }, { timestamps: true });
 

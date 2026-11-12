@@ -47,7 +47,7 @@ function RiskAnalysis() {
       {elevated.length ? <div className="risk-user-list">{elevated.map((user) => <div className="risk-user-row" key={user._id}><div><strong>{user.name}</strong><span>Score: {user.riskScore}/100 · {user.riskReasons?.join(" · ") || "No reason details"}</span></div><RiskBadge level={user.riskLevel} /></div>)}</div> : <p>{risks.length ? "No employee with activity currently meets the High or Critical review threshold." : "This list will populate when employee activity is received and a score reaches High or Critical."}</p>}
     </Panel>
     <Panel title="Scoring method" subtitle="Transparent rule-based calculation">
-      <div className="detection-explanation"><p>{analysis?.message || "Risk scoring method information is loading."}</p><p>Risk uses events from the last seven days, capped at 100 points: USB connections add 25, file deletions add 8, administrative command processes add 15, and logins outside 6 a.m.–10 p.m. add 10.</p><p>Scores below 20 are Low, 20–39 Medium, 40–69 High, and 70 or above Critical.</p></div>
+      <div className="detection-explanation"><p>{analysis?.message || "Risk scoring method information is loading."}</p><p>Risk uses events from the last seven days, capped at 100 points: USB connections add 25, file deletions add 8, administrative command processes add 15, and logins outside 6 a.m.–10 p.m. add 10.</p><p>Scores below 20 are Low, 20–39 Medium, 40–69 High, and 70 or above Critical. A USB insertion also creates a Medium review alert, even when the total risk score is below High; it is a review signal, not proof of misconduct.</p></div>
     </Panel>
   </div></main></div>;
 }
